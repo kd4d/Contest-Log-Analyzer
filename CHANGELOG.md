@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.0.0-alpha.23] - 2025-12-08
+[Full Release Notes](ReleaseNotes/RELEASE_NOTES_1.0.0-alpha.23.md)
+
+### Added
+- Bundled `public_log_archive_years.json`, `get_available_years` API, fetch-time year probes (max two HTTP checks), and writable local year cache overlay.
+- Per-callsign public log fetch errors (`not_in_archive`, download/archive failures); analysis blocked unless all requested logs download.
+
+### Changed
+- Home page public-fetch year dropdown uses cached years instead of hardcoded 2025.
+
+---
+
 ## [1.0.0-alpha.22] - 2025-12-08
 [Full Release Notes](ReleaseNotes/RELEASE_NOTES_1.0.0-alpha.22.md)
 

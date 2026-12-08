@@ -231,7 +231,6 @@ from contest_tools.utils.report_utils import _sanitize_filename_part, get_standa
 from contest_tools.utils.multiplier_dashboard_utils import build_multiplier_breakdown_chart_context
 from contest_tools.version import __version__
 from contest_tools.utils.callsign_utils import build_callsigns_filename_part, parse_callsigns_from_filename_part, callsign_to_filename_part
-from contest_tools.utils.log_fetcher import fetch_log_index, download_logs
 from contest_tools.manifest_manager import ManifestManager
 from contest_tools.utils.profiler import ProfileContext
 from contest_tools.utils.architecture_validator import ArchitectureValidator
@@ -538,90 +537,40 @@ def _validate_arrl_dx_location_types(log_paths: List[str], root_input_dir: str, 
     
     return {'valid': True, 'error_message': None}
 
+def get_available_years_view(request):
+    """API: calendar years with public logs (bundled + local cache; no network probe)."""
+    contest = request.GET.get('contest')
+    mode = request.GET.get('mode') or None
+    if not contest:
+        return JsonResponse({'error': 'contest required'}, status=400)
+    root_input = os.environ.get('CONTEST_INPUT_DIR', '/app/CONTEST_LOGS_REPORTS')
+    try:
+        from contest_tools.utils.public_log_archive_years import get_years_for_ui
+        years = get_years_for_ui(root_input, contest, mode)
+        return JsonResponse({'years': years})
+    except Exception as e:
+        logger.exception("get_available_years failed: %s", e)
+        return JsonResponse({'error': str(e)}, status=500)
+
+
 def get_log_index_view(request):
     """API Endpoint: Returns list of available callsigns for Year/Mode."""
     contest = request.GET.get('contest')
     year = request.GET.get('year')
-    mode = request.GET.get('mode')
-    
-    if contest == 'CQ-WW' and year and mode:
-        try:
-            callsigns = fetch_log_index(year, mode)
-            return JsonResponse({'callsigns': callsigns})
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
-    elif contest in ('CQ-160-CW', 'CQ-160-SSB') and year:
-        try:
-            from contest_tools.utils.log_fetcher import fetch_cq160_log_index
-            mode = 'CW' if contest == 'CQ-160-CW' else 'SSB'
-            callsigns = fetch_cq160_log_index(year, mode)
-            return JsonResponse({'callsigns': callsigns})
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
-    elif contest == 'CQ-WPX' and year and mode:
-        try:
-            from contest_tools.utils.log_fetcher import fetch_cqwpx_log_index
-            callsigns = fetch_cqwpx_log_index(year, mode)
-            return JsonResponse({'callsigns': callsigns})
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
-    elif contest == 'ARRL-10' and year:
-        # ARRL 10 Meter doesn't have modes - contest code is '10m'
-        try:
-            from contest_tools.utils.log_fetcher import fetch_arrl_log_index, ARRL_CONTEST_CODES
-            contest_code = ARRL_CONTEST_CODES.get('ARRL-10')
-            if contest_code:
-                callsigns = fetch_arrl_log_index(year, contest_code)
-                return JsonResponse({'callsigns': callsigns})
-            else:
-                return JsonResponse({'error': 'ARRL-10 contest code not found'}, status=500)
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
-    elif contest in ['ARRL-DX-CW', 'ARRL-DX-SSB'] and year:
-        # ARRL DX CW and SSB use contest code 'dx' but need contest_name for disambiguation
-        try:
-            from contest_tools.utils.log_fetcher import fetch_arrl_log_index, ARRL_CONTEST_CODES
-            contest_code = ARRL_CONTEST_CODES.get(contest)
-            if contest_code:
-                callsigns = fetch_arrl_log_index(year, contest_code, contest_name=contest)
-                return JsonResponse({'callsigns': callsigns})
-            else:
-                return JsonResponse({'error': f'{contest} contest code not found'}, status=500)
-        except Exception as e:
-            logger.exception(f"Error fetching ARRL DX log index: {e}")
-            return JsonResponse({'error': str(e)}, status=500)
-    elif contest in ['ARRL-SS-CW', 'ARRL-SS-PH'] and year:
-        # ARRL Sweepstakes CW/SSB use contest codes sscw/ssph (same archive structure as ARRL 10/DX)
-        try:
-            from contest_tools.utils.log_fetcher import fetch_arrl_log_index, ARRL_CONTEST_CODES
-            contest_code = ARRL_CONTEST_CODES.get(contest)
-            if contest_code:
-                callsigns = fetch_arrl_log_index(year, contest_code)
-                return JsonResponse({'callsigns': callsigns})
-            else:
-                return JsonResponse({'error': f'{contest} contest code not found'}, status=500)
-        except Exception as e:
-            logger.exception(f"Error fetching ARRL Sweepstakes log index: {e}")
-            return JsonResponse({'error': str(e)}, status=500)
-    elif contest == 'IARU-HF' and year:
-        # IARU-HF uses contest code 'iaruhf'
-        try:
-            from contest_tools.utils.log_fetcher import fetch_iaru_log_index
-            callsigns = fetch_iaru_log_index(year)
-            return JsonResponse({'callsigns': callsigns})
-        except Exception as e:
-            logger.exception(f"Error fetching IARU-HF log index: {e}")
-            return JsonResponse({'error': str(e)}, status=500)
-    elif contest.startswith('WRTC') and year:
-        # All WRTC contests use IARU archive (same as IARU-HF)
-        try:
-            from contest_tools.utils.log_fetcher import fetch_iaru_log_index
-            callsigns = fetch_iaru_log_index(year)
-            return JsonResponse({'callsigns': callsigns})
-        except Exception as e:
-            logger.exception(f"Error fetching {contest} log index: {e}")
-            return JsonResponse({'error': str(e)}, status=500)
-    return JsonResponse({'callsigns': []})
+    mode = request.GET.get('mode') or None
+
+    if not contest or not year:
+        return JsonResponse({'callsigns': []})
+
+    try:
+        from contest_tools.utils.public_log_fetch import fetch_archive_callsigns
+        if contest in ('CQ-WW', 'CQ-WPX') and not mode:
+            return JsonResponse({'callsigns': []})
+        callsigns = fetch_archive_callsigns(contest, year, mode)
+        return JsonResponse({'callsigns': callsigns})
+    except Exception as e:
+        logger.exception("Error fetching log index: %s", e)
+        return JsonResponse({'error': str(e)}, status=500)
 
 
 def get_wrtc_contests_view(request):
@@ -857,49 +806,59 @@ def analyze_logs(request):
                 contest = request.POST.get('fetch_contest', 'CQ-WW')  # Default to CQ-WW for backward compatibility
                 
                 callsigns = json.loads(callsigns_raw)
-                
-                _update_progress(request_id, 1) # Step 1: Fetching
-                
-                # Route to appropriate download function based on contest
-                if contest == 'CQ-WW' and mode:
-                    log_paths = download_logs(callsigns, year, mode, session_path)
-                elif contest in ('CQ-160-CW', 'CQ-160-SSB'):
-                    from contest_tools.utils.log_fetcher import download_cq160_logs
+
+                root_input = os.environ.get('CONTEST_INPUT_DIR', '/app/CONTEST_LOGS_REPORTS')
+                if contest in ('CQ-160-CW', 'CQ-160-SSB'):
                     mode = 'CW' if contest == 'CQ-160-CW' else 'SSB'
-                    log_paths = download_cq160_logs(callsigns, year, mode, session_path)
-                elif contest == 'CQ-WPX' and mode:
-                    from contest_tools.utils.log_fetcher import download_cqwpx_logs
-                    log_paths = download_cqwpx_logs(callsigns, year, mode, session_path)
-                elif contest == 'ARRL-10':
-                    from contest_tools.utils.log_fetcher import download_arrl_logs, ARRL_CONTEST_CODES
-                    contest_code = ARRL_CONTEST_CODES.get('ARRL-10')
-                    if contest_code:
-                        log_paths = download_arrl_logs(callsigns, year, contest_code, session_path)
-                    else:
-                        raise ValueError('ARRL-10 contest code not found')
-                elif contest in ['ARRL-DX-CW', 'ARRL-DX-SSB']:
-                    from contest_tools.utils.log_fetcher import download_arrl_logs, ARRL_CONTEST_CODES
-                    contest_code = ARRL_CONTEST_CODES.get(contest)
-                    if contest_code:
-                        log_paths = download_arrl_logs(callsigns, year, contest_code, session_path, contest_name=contest)
-                    else:
-                        raise ValueError(f'{contest} contest code not found')
-                elif contest in ['ARRL-SS-CW', 'ARRL-SS-PH']:
-                    from contest_tools.utils.log_fetcher import download_arrl_logs, ARRL_CONTEST_CODES
-                    contest_code = ARRL_CONTEST_CODES.get(contest)
-                    if contest_code:
-                        log_paths = download_arrl_logs(callsigns, year, contest_code, session_path)
-                    else:
-                        raise ValueError(f'{contest} contest code not found')
-                elif contest == 'IARU-HF':
-                    from contest_tools.utils.log_fetcher import download_iaru_logs
-                    log_paths = download_iaru_logs(callsigns, year, session_path)
-                elif contest.startswith('WRTC'):
-                    # All WRTC contests use IARU archive (same as IARU-HF)
-                    from contest_tools.utils.log_fetcher import download_iaru_logs
-                    log_paths = download_iaru_logs(callsigns, year, session_path)
-                else:
-                    raise ValueError(f'Unsupported contest: {contest}')
+                effective_mode = mode or None
+
+                from contest_tools.utils.public_log_archive_years import (
+                    refresh_years_on_public_fetch,
+                )
+                from contest_tools.utils.public_log_fetch import (
+                    download_public_logs,
+                    fetch_archive_callsigns,
+                    format_fetch_error_message,
+                )
+
+                refresh_years_on_public_fetch(root_input, contest, effective_mode)
+
+                _update_progress(request_id, 1) # Step 1: Fetching
+
+                try:
+                    archive_index = fetch_archive_callsigns(
+                        contest, year, effective_mode
+                    )
+                except Exception as e:
+                    return render(
+                        request,
+                        'analyzer/home.html',
+                        {
+                            'form': UploadLogForm(),
+                            'error': (
+                                f"Could not reach the public log archive for {contest} "
+                                f"({year}): {e}"
+                            ),
+                        },
+                    )
+
+                dl_result = download_public_logs(
+                    contest,
+                    year,
+                    effective_mode,
+                    callsigns,
+                    session_path,
+                    archive_index=archive_index,
+                )
+                log_paths = dl_result.log_paths
+
+                if dl_result.failures or not log_paths:
+                    err = format_fetch_error_message(contest, year, dl_result)
+                    return render(
+                        request,
+                        'analyzer/home.html',
+                        {'form': UploadLogForm(), 'error': err},
+                    )
                 
                 # Handle contest override (for WRTC rules on IARU logs from public archive)
                 contest_override = request.POST.get('contest_override')

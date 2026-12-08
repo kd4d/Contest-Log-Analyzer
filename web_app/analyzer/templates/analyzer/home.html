@@ -548,11 +548,41 @@
             const yearSelect = document.getElementById('archiveYear');
             const modeSelect = document.getElementById('archiveMode');
             const slotsDiv = document.getElementById('archiveSlots');
-            // Populate years (2025 down to 2005)
-            const currentYear = 2025;
-            yearSelect.innerHTML = '<option value="" selected>Select Year...</option>';
-            for (let y = currentYear; y >= 2005; y--) {
-                yearSelect.innerHTML += `<option value="${y}">${y}</option>`;
+            function populateYearOptions(years) {
+                yearSelect.innerHTML = '<option value="" selected>Select Year...</option>';
+                if (!years || years.length === 0) {
+                    yearSelect.innerHTML += '<option value="" disabled>No cached years — enter callsigns to fetch</option>';
+                    return;
+                }
+                years.forEach(y => {
+                    yearSelect.innerHTML += `<option value="${y}">${y}</option>`;
+                });
+            }
+
+            async function loadAvailableYears() {
+                const contest = contestSelect.value;
+                if (!contest) {
+                    populateYearOptions([]);
+                    return;
+                }
+                const mode = modeSelect.value || '';
+                let url = `/analyze/api/get_available_years/?contest=${encodeURIComponent(contest)}`;
+                if (mode && (contest === 'CQ-WW' || contest === 'CQ-WPX')) {
+                    url += `&mode=${encodeURIComponent(mode)}`;
+                }
+                try {
+                    const response = await fetch(url);
+                    const data = await response.json();
+                    if (!response.ok || data.error) {
+                        console.error('get_available_years:', data.error || response.statusText);
+                        populateYearOptions([]);
+                        return;
+                    }
+                    populateYearOptions(data.years || []);
+                } catch (err) {
+                    console.error('get_available_years fetch failed:', err);
+                    populateYearOptions([]);
+                }
             }
 
             // Global list of available callsigns for the selected context
@@ -677,6 +707,9 @@
                         wrtcContestSelectorFetch.value = '';
                     }
                 }
+                availableCallsigns = [];
+                slotsDiv.classList.add('d-none');
+                loadAvailableYears();
             });
             
             // Helper function to fetch log index (supports both CQ-WW and ARRL-10)
@@ -783,12 +816,15 @@
                     modeSelect.closest('.col-md-4').style.display = 'block'; // Show mode selector
                     modeSelect.disabled = false;
                 }
+                availableCallsigns = [];
+                slotsDiv.classList.add('d-none');
             });
             
             // Handle mode selection (CQ-WW, CQ-WPX)
             modeSelect.addEventListener('change', function() {
                 const contest = contestSelect.value;
                 if (contest === 'CQ-WW' || contest === 'CQ-WPX') {
+                    loadAvailableYears();
                     fetchLogIndex();
                 }
             });
