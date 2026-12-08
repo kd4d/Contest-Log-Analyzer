@@ -1,0 +1,25 @@
+---
+description: Do not infer bug sources; add temporary diagnostics (warning/error); consider backend and frontend for UI bugs
+alwaysApply: true
+---
+
+# Debugging Rules: No Inferring Bug Sources
+
+**Do NOT infer or guess the root cause of bugs.** Add temporary diagnostic output to confirm the actual failing path or value, then fix based on that evidence.
+
+## Required Workflow
+
+1. **Reproduce** the bug (or note user report).
+2. **Add temporary diagnostics** to confirm where/when/why it fails:
+   - Use `logger.warning()` or `logger.error()` so output is visible (e.g. in Docker logs).
+   - Use the `[DIAG]` prefix for all diagnostic messages (see Logging Rules in `Docs/AI_AGENT_RULES.md`).
+   - Log the actual values (e.g. keys, paths, IDs) at the call site where the bug manifests and at the place that provides the disputed data.
+3. **Use the evidence** from logs/output to drive the fix. Do not fix based on reasoning alone without confirming.
+4. **Remove or gate diagnostics** when done (e.g. remove, comment out, or guard with a DEBUG flag). Do not leave temporary diagnostics in place unless the user requests otherwise.
+
+## UI / Dashboard Bugs
+
+When the symptom is "nothing shows" or "wrong data in UI" (e.g. missing plots, wrong selector):
+- Consider **both** backend (data, keys, paths, context) and frontend (selectors, data attributes, default state, JS keys).
+- Add diagnostics in both layers if the cause is unclear (e.g. log the key/URL the backend sends; log the key/URL the frontend requests).
+- Confirm the mismatch with logs before changing code.

@@ -28,8 +28,10 @@ test_output/
 regression_baselines/
 !regression_baselines/README.md
 
-# Cursor IDE directories
-.cursor/
+# Cursor IDE (ignore IDE metadata; track shared agent rules under .cursor/rules/)
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
 
 # Exceptions: Important git workflow files that should always be tracked
 # Note: These exceptions ensure files are visible even if parent patterns change

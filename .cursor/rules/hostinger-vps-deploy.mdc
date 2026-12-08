@@ -1,0 +1,58 @@
+---
+description: Hostinger production VPS — SSH access and CLA deploy commands for agents
+alwaysApply: true
+---
+
+# Hostinger VPS: Contest Log Analytics Production
+
+Production site: **https://cla.kd4d.org**
+
+Agents **can** deploy from the developer Windows machine via SSH. Do **not** tell the user you lack VPS access until you have tried the canonical SSH command below. hPanel Docker Manager is a fallback, not the only path.
+
+Full operator docs: `Docs/InstallationGuide.md` Section **3.0** and **3.1**. Per-release steps: `ReleaseNotes/VPS_UPDATE_INSTRUCTIONS_*.md`.
+
+## Server
+
+| Item | Value |
+|------|--------|
+| Host | `srv1269198.hstgr.cloud` (Hostinger VPS `srv1269198`) |
+| SSH user | `root` |
+| Repo on server | `/docker/Contest-Log-Analyzer` |
+| Compose service | `web` |
+| Container name (typical) | `contest-log-analyzer-web-1` |
+
+**Never** run `git` in `/docker` alone — only inside `/docker/Contest-Log-Analyzer`.
+
+## SSH from Windows (canonical)
+
+Identity file is on the **local machine** (not in git). Do not commit keys or paste private key material.
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\Hostinger" -o BatchMode=yes root@srv1269198.hstgr.cloud "<remote command>"
+```
+
+Optional: add a `Host cla-hostinger` block to the user’s `~/.ssh/config` pointing at the same host and `IdentityFile` — that is local setup, not stored in this repository.
+
+## Deploy a release tag (remote one-liner)
+
+Replace `v1.0.0-alpha.XX` with the target tag:
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\Hostinger" -o BatchMode=yes root@srv1269198.hstgr.cloud "cd /docker/Contest-Log-Analyzer && git fetch --tags origin && git checkout v1.0.0-alpha.XX && docker compose up --build -d"
+```
+
+If the server uses a custom compose file, append `-f docker-compose.prod.yml` to `docker compose` commands on the remote shell.
+
+## Verify after deploy
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\Hostinger" -o BatchMode=yes root@srv1269198.hstgr.cloud "cd /docker/Contest-Log-Analyzer && git describe --tags --always && docker compose ps"
+```
+
+Smoke-test https://cla.kd4d.org in a browser when the change is user-visible.
+
+## When the user asks to install on the VPS
+
+1. Push/tag on GitHub first if the release is not on the server yet.
+2. Run the deploy one-liner above (or equivalent remote commands).
+3. Report `git describe` and `docker compose ps` output — confirm **Up** and the expected tag.

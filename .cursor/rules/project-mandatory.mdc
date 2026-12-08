@@ -1,0 +1,30 @@
+---
+description: Mandatory Python and test execution - use full paths; read AI_AGENT_RULES before running Python
+alwaysApply: true
+---
+
+# Project-Mandatory: Python and Test Execution
+
+**BEFORE running any Python script, test, or Django command:** Read the "Python Script Execution Rules" and "Syntax Validation" sections in `Docs/AI_AGENT_RULES.md`. Do NOT assume `python` or `py` will work.
+
+## Canonical Commands (Single Source of Truth)
+
+Use these exact invocations. Do not use `python`, `python.exe`, or `py` without the full path.
+
+- **Run a Python script:** `C:\Users\mbdev\miniforge3\envs\cla\python.exe script_path.py`
+- **Run pytest:** `C:\Users\mbdev\miniforge3\envs\cla\python.exe -m pytest tests/` (or target path)
+- **Run py_compile (after modifying any Python file):** `C:\Users\mbdev\miniforge3\envs\cla\python.exe -m py_compile <file_path>`
+- **Django management commands:** `C:\Users\mbdev\miniforge3\envs\cla\python.exe web_app/manage.py <command>`
+
+**Use the `cla` conda environment for all of the above** (not the base `miniforge3\python.exe`), so dependencies match the project (Django, Plotly where used, pytest, etc.).
+
+## Before Running Python/Tests Checklist
+
+- [ ] Read "Python Script Execution Rules" in `Docs/AI_AGENT_RULES.md`
+- [ ] Use full path: `C:\Users\mbdev\miniforge3\envs\cla\python.exe` for scripts, pytest, Django, and py_compile
+- [ ] Never use `python`, `python.exe`, or `py` without the full path
+
+## After Modifying Any Python File
+
+- [ ] Run py_compile: `C:\Users\mbdev\miniforge3\envs\cla\python.exe -m py_compile <file_path>`
+- [ ] Fix any syntax errors before proceeding

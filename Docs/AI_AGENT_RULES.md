@@ -660,6 +660,8 @@ b. **Include the four or five script commands to be run on the VPS server:**
 
    Add a note to adjust path and compose filename if needed. For **Hostinger production** (`cla.kd4d.org`), include a "Production Server (Hostinger)" table (hPanel / Docker Manager, `kd4d@kd4d.org`, path `/docker/Contest-Log-Analyzer`) and link to `Docs/InstallationGuide.md` Section 3.0. Include brief "What these commands do," "Verify the update," and "If something goes wrong" sections per existing VPS instruction files.
 
+   **Agents:** After pushing a tag, you may deploy via SSH from the developer PC — see `.cursor/rules/hostinger-vps-deploy.mdc` (canonical `ssh -i` command and remote `docker compose up --build -d`). Try that before assuming you cannot reach the VPS.
+
 c. **When to create and commit:** Create the file during Step 4 (release prep) and include it in the version bump commit (Step 5), so it is in the repo when the tag is pushed. Alternatively, create and commit it after Step 6 (tag push) as a follow-up commit on master.
 
 d. **Provide to user:** Ensure the user can access the summary (e.g. link in release announcement or release notes to `ReleaseNotes/VPS_UPDATE_INSTRUCTIONS_1.0.0-alpha.X.md`).
