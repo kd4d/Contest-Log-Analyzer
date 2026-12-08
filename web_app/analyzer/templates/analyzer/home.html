@@ -564,6 +564,10 @@
                     yearSelect.value = String(years[0]);
                 }
                 syncFetchHiddenFromSelects();
+                // Programmatic year set does not fire 'change' — enable mode / fetch index when needed
+                if (yearSelect.value) {
+                    handleArchiveYearChange();
+                }
             }
 
             async function loadAvailableYears() {
@@ -679,10 +683,12 @@
                 if (contest === 'CQ-WW') {
                     yearSelect.disabled = false;
                     modeSelect.closest('.col-md-4').style.display = 'block'; // Show mode selector (enabled after year)
-                    modeSelect.disabled = true; // Will be enabled after year selection
+                    modeSelect.value = '';
+                    modeSelect.disabled = true; // Enabled in handleArchiveYearChange when year is set
                 } else if (contest === 'CQ-WPX') {
                     yearSelect.disabled = false;
                     modeSelect.closest('.col-md-4').style.display = 'block';
+                    modeSelect.value = '';
                     modeSelect.disabled = true;
                 } else if (contest === 'CQ-160-CW' || contest === 'CQ-160-SSB') {
                     yearSelect.disabled = false;
@@ -823,33 +829,27 @@
                     });
             }
             
-            // Handle year selection
-            yearSelect.addEventListener('change', function() {
+            function handleArchiveYearChange() {
                 const contest = contestSelect.value;
+                if (!yearSelect.value) {
+                    return;
+                }
                 if (contest === 'ARRL-10') {
-                    // ARRL-10: Fetch index when year is selected (no mode needed)
                     fetchLogIndex();
                 } else if (contest === 'ARRL-DX-CW' || contest === 'ARRL-DX-SSB') {
-                    // ARRL DX: Fetch index when year is selected (no mode needed)
                     fetchLogIndex();
                 } else if (contest === 'IARU-HF') {
-                    // IARU-HF: Fetch index when year is selected (no mode needed)
                     fetchLogIndex();
                 } else if (contest === 'WRTC-2026') {
-                    // WRTC-2026: Fetch index when year is selected (no mode needed, uses IARU archive)
                     fetchLogIndex();
                 } else if (contest === 'CQ-160-CW' || contest === 'CQ-160-SSB') {
-                    // CQ 160 CW/SSB: Fetch index when year is selected (mode is fixed by contest)
                     fetchLogIndex();
                 } else if (contest === 'ARRL-SS-CW' || contest === 'ARRL-SS-PH') {
-                    // ARRL Sweepstakes CW/SSB: Fetch when year selected (mode fixed by contest; fetch deferred)
                     fetchLogIndex();
                 } else if (contest === 'NAQP-CW' || contest === 'NAQP-PH' || contest === 'NAQP-RTTY') {
-                    // NAQP: Fetch when year selected (mode fixed by contest; no public logs yet)
                     fetchLogIndex();
                 } else if (contest === 'CQ-WW' || contest === 'CQ-WPX') {
-                    // CQ-WW, CQ-WPX: Enable mode selection after year is selected
-                    modeSelect.closest('.col-md-4').style.display = 'block'; // Show mode selector
+                    modeSelect.closest('.col-md-4').style.display = 'block';
                     modeSelect.disabled = false;
                     if (modeSelect.value) {
                         fetchLogIndex();
@@ -860,7 +860,9 @@
                 slotsDiv.classList.add('d-none');
                 resetArchiveCallsignValidation();
                 syncFetchHiddenFromSelects();
-            });
+            }
+
+            yearSelect.addEventListener('change', handleArchiveYearChange);
             
             // Handle mode selection (CQ-WW, CQ-WPX)
             modeSelect.addEventListener('change', function() {
