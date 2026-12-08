@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.0.0-alpha.22] - 2025-12-08
+[Full Release Notes](ReleaseNotes/RELEASE_NOTES_1.0.0-alpha.22.md)
+
+### Fixed
+- QSO Dashboard Strategy tab: Rate Differential **Bar Graph** now generates per-band rate chart JSON (All + each band), so band and QSO/Points selectors show distinct hourly rate plots instead of always using the All-bands chart.
+
+---
+
 ## [1.0.0-alpha.21] - 2026-06-21
 [Full Release Notes](ReleaseNotes/RELEASE_NOTES_1.0.0-alpha.21.md)
 

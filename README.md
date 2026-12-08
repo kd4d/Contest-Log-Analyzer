@@ -1,6 +1,6 @@
 # Contest Log Analytics
 
-**Version: 1.0.0-alpha.21**  
+**Version: 1.0.0-alpha.22**  
 **A post-mortem analysis engine for amateur radio contesting**
 
 ---
