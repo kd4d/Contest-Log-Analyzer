@@ -560,7 +560,10 @@
                 });
                 if (previousYear && years.map(String).includes(String(previousYear))) {
                     yearSelect.value = previousYear;
+                } else if (!yearSelect.value && years.length > 0) {
+                    yearSelect.value = String(years[0]);
                 }
+                syncFetchHiddenFromSelects();
             }
 
             async function loadAvailableYears() {
@@ -591,6 +594,29 @@
 
             // Global list of available callsigns for the selected context
             let availableCallsigns = [];
+            let availableCallsignsUpper = new Set();
+
+            const fetchForm = document.getElementById('fetchForm');
+            let allowFetchFormSubmit = false;
+
+            function syncFetchHiddenFromSelects() {
+                document.getElementById('fetchContestInput').value = contestSelect.value || '';
+                document.getElementById('fetchYearInput').value = yearSelect.value || '';
+                document.getElementById('fetchModeInput').value = modeSelect.value || '';
+            }
+
+            function resetArchiveCallsignValidation() {
+                document.querySelectorAll('#archiveSlots .typeahead').forEach(input => {
+                    input.value = '';
+                    input.classList.remove('is-valid', 'is-invalid');
+                });
+                const btn = document.getElementById('btnFetchAnalyze');
+                if (btn) btn.disabled = true;
+            }
+
+            function callsignIsInArchive(val) {
+                return val && availableCallsignsUpper.has(val.toUpperCase());
+            }
             
             // WRTC Selector for Public Archive (separate from manual upload)
             const fetchWrtcContainer = document.getElementById('fetchWrtcContainer');
@@ -712,8 +738,11 @@
                     }
                 }
                 availableCallsigns = [];
+                availableCallsignsUpper = new Set();
                 slotsDiv.classList.add('d-none');
+                resetArchiveCallsignValidation();
                 loadAvailableYears();
+                syncFetchHiddenFromSelects();
             });
             
             // Helper function to fetch log index (supports both CQ-WW and ARRL-10)
@@ -762,6 +791,10 @@
                         }
                         
                         availableCallsigns = data.callsigns || [];
+                        availableCallsignsUpper = new Set(
+                            availableCallsigns.map(c => String(c).toUpperCase())
+                        );
+                        syncFetchHiddenFromSelects();
                         
                         if (availableCallsigns.length === 0) {
                             console.warn('No callsigns returned from API');
@@ -819,28 +852,56 @@
                     // CQ-WW, CQ-WPX: Enable mode selection after year is selected
                     modeSelect.closest('.col-md-4').style.display = 'block'; // Show mode selector
                     modeSelect.disabled = false;
+                    if (modeSelect.value) {
+                        fetchLogIndex();
+                    }
                 }
                 availableCallsigns = [];
+                availableCallsignsUpper = new Set();
                 slotsDiv.classList.add('d-none');
+                resetArchiveCallsignValidation();
+                syncFetchHiddenFromSelects();
             });
             
             // Handle mode selection (CQ-WW, CQ-WPX)
             modeSelect.addEventListener('change', function() {
                 const contest = contestSelect.value;
+                syncFetchHiddenFromSelects();
                 if (contest === 'CQ-WW' || contest === 'CQ-WPX') {
                     fetchLogIndex();
                 }
             });
+
+            contestSelect.addEventListener('change', syncFetchHiddenFromSelects);
+            yearSelect.addEventListener('change', syncFetchHiddenFromSelects);
+
             // Slot Validation Logic
-            const inputs = document.querySelectorAll('.typeahead');
+            const inputs = document.querySelectorAll('#archiveSlots .typeahead');
             const btnFetch = document.getElementById('btnFetchAnalyze');
+
+            fetchForm.addEventListener('submit', function(e) {
+                if (!allowFetchFormSubmit) {
+                    e.preventDefault();
+                    if (btnFetch && !btnFetch.disabled) {
+                        btnFetch.click();
+                    }
+                }
+            });
             
             inputs.forEach(input => {
+                input.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!btnFetch.disabled) {
+                            btnFetch.click();
+                        }
+                    }
+                });
                 input.addEventListener('input', function() {
                     const val = this.value.toUpperCase();
                     this.value = val; // Force uppercase
                     
-                    if (val && availableCallsigns.includes(val)) {
+                    if (callsignIsInArchive(val)) {
                         this.classList.add('is-valid');
                         this.classList.remove('is-invalid');
                     } else if (val) {
@@ -886,6 +947,7 @@
                      document.getElementById('fetchYearInput').value = year;
                      document.getElementById('fetchModeInput').value = mode;
                      document.getElementById('fetchContestInput').value = contest;
+                     console.log('[DIAG] public fetch submit', { contest, year, mode, validCalls });
 
                      // Disable after hidden fields are set (disabled selects stay readable, but order is safer)
                      disableAllFormControls();
@@ -893,7 +955,6 @@
                      // contest_override is already in the form as a select element, so it will submit automatically
                      
                      // Set form encoding based on whether a CTY file is actually selected
-                     const fetchForm = document.getElementById('fetchForm');
                      const ctyFileChoice = document.querySelector('input[name="fetch_cty_file_choice"]:checked');
                      const fetchCustomCtyFileInput = document.getElementById('fetchCustomCtyFile');
                      const hasFile = ctyFileChoice && ctyFileChoice.value === 'upload' && fetchCustomCtyFileInput && fetchCustomCtyFileInput.files.length > 0;
@@ -928,7 +989,7 @@
                     // Start polling
                     startPolling(requestIdInput.value);
                     
-                    // Submit form
+                    allowFetchFormSubmit = true;
                     fetchForm.submit();
                  } catch (error) {
                      console.error('[DIAG] Error during fetch submission:', error);

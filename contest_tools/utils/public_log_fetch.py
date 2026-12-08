@@ -46,6 +46,11 @@ def fetch_archive_callsigns(
     contest: str, year: str, mode: Optional[str]
 ) -> List[str]:
     """Return sponsor index for contest/year (empty if unavailable)."""
+    contest = (contest or "").strip()
+    year = (year or "").strip()
+    mode = (mode or "").strip() or None
+    if not year:
+        return []
     try:
         if contest == "CQ-WW" and mode:
             return fetch_log_index(year, mode)

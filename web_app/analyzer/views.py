@@ -803,11 +803,19 @@ def analyze_logs(request):
                 callsigns_raw = request.POST.get('fetch_callsigns') # JSON string
                 year = request.POST.get('fetch_year')
                 mode = request.POST.get('fetch_mode')  # May be empty for ARRL-10
-                contest = request.POST.get('fetch_contest', 'CQ-WW')  # Default to CQ-WW for backward compatibility
+                contest = (request.POST.get('fetch_contest', 'CQ-WW') or 'CQ-WW').strip()
                 
                 callsigns = json.loads(callsigns_raw)
                 year = (year or '').strip()
                 mode = (mode or '').strip()
+
+                logger.warning(
+                    "[DIAG] public_log_fetch POST contest=%r year=%r mode=%r callsign_count=%s",
+                    contest,
+                    year,
+                    mode,
+                    len(callsigns) if callsigns else 0,
+                )
 
                 if not year:
                     return render(
@@ -855,6 +863,13 @@ def analyze_logs(request):
                 try:
                     archive_index = fetch_archive_callsigns(
                         contest, year, effective_mode
+                    )
+                    logger.warning(
+                        "[DIAG] public_log_fetch archive_index size=%s for %s %s %s",
+                        len(archive_index),
+                        contest,
+                        year,
+                        effective_mode,
                     )
                 except Exception as e:
                     return render(
