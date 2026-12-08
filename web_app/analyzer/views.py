@@ -806,6 +806,33 @@ def analyze_logs(request):
                 contest = request.POST.get('fetch_contest', 'CQ-WW')  # Default to CQ-WW for backward compatibility
                 
                 callsigns = json.loads(callsigns_raw)
+                year = (year or '').strip()
+                mode = (mode or '').strip()
+
+                if not year:
+                    return render(
+                        request,
+                        'analyzer/home.html',
+                        {
+                            'form': UploadLogForm(),
+                            'error': (
+                                'Public log fetch is missing the year. Select a year in the '
+                                'dropdown before Fetch & Analyze (if mode was changed, re-select '
+                                'the year).'
+                            ),
+                        },
+                    )
+                if contest in ('CQ-WW', 'CQ-WPX') and not mode:
+                    return render(
+                        request,
+                        'analyzer/home.html',
+                        {
+                            'form': UploadLogForm(),
+                            'error': (
+                                f'Public log fetch for {contest} requires a mode (CW, SSB, or RTTY).'
+                            ),
+                        },
+                    )
 
                 root_input = os.environ.get('CONTEST_INPUT_DIR', '/app/CONTEST_LOGS_REPORTS')
                 if contest in ('CQ-160-CW', 'CQ-160-SSB'):

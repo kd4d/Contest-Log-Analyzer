@@ -549,6 +549,7 @@
             const modeSelect = document.getElementById('archiveMode');
             const slotsDiv = document.getElementById('archiveSlots');
             function populateYearOptions(years) {
+                const previousYear = yearSelect.value;
                 yearSelect.innerHTML = '<option value="" selected>Select Year...</option>';
                 if (!years || years.length === 0) {
                     yearSelect.innerHTML += '<option value="" disabled>No cached years — enter callsigns to fetch</option>';
@@ -557,6 +558,9 @@
                 years.forEach(y => {
                     yearSelect.innerHTML += `<option value="${y}">${y}</option>`;
                 });
+                if (previousYear && years.map(String).includes(String(previousYear))) {
+                    yearSelect.value = previousYear;
+                }
             }
 
             async function loadAvailableYears() {
@@ -824,7 +828,6 @@
             modeSelect.addEventListener('change', function() {
                 const contest = contestSelect.value;
                 if (contest === 'CQ-WW' || contest === 'CQ-WPX') {
-                    loadAvailableYears();
                     fetchLogIndex();
                 }
             });
@@ -862,18 +865,30 @@
                      }
                  }
                  
-                 // Disable all buttons and inputs immediately to prevent double-submission
-                 disableAllFormControls();
-                 
                  try {
                      const validCalls = Array.from(inputs)
                         .filter(i => i.classList.contains('is-valid'))
                         .map(i => i.value);
+                     const contest = contestSelect.value;
+                     const year = yearSelect.value;
+                     const mode = modeSelect.value || '';
+
+                     if (!contest || !year) {
+                         alert('Please select contest and year before fetching logs.');
+                         return;
+                     }
+                     if ((contest === 'CQ-WW' || contest === 'CQ-WPX') && !mode) {
+                         alert('Please select mode before fetching logs.');
+                         return;
+                     }
 
                      document.getElementById('fetchCallsignsInput').value = JSON.stringify(validCalls);
-                     document.getElementById('fetchYearInput').value = yearSelect.value;
-                     document.getElementById('fetchModeInput').value = modeSelect.value || '';
-                     document.getElementById('fetchContestInput').value = contestSelect.value;
+                     document.getElementById('fetchYearInput').value = year;
+                     document.getElementById('fetchModeInput').value = mode;
+                     document.getElementById('fetchContestInput').value = contest;
+
+                     // Disable after hidden fields are set (disabled selects stay readable, but order is safer)
+                     disableAllFormControls();
                      
                      // contest_override is already in the form as a select element, so it will submit automatically
                      
